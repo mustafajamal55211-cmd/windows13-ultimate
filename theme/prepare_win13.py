@@ -186,7 +186,7 @@ ln -sf /usr/share/win13/wallpaper.png /etc/alternatives/desktop-background
 ln -sf /usr/share/win13/wallpaper.png /usr/share/images/desktop-base/desktop-background
 cp /usr/share/win13/m-logo-256.png /etc/skel/.face
 echo "windows13" > /etc/hostname
-sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Windows 13 Ultimate (Mustafa & Mariam)"/' /etc/os-release || true
+sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Windows 13 Ultimate - Mustafa und Mariam"/' /etc/os-release || true
 rfkill unblock all || true
 systemctl enable NetworkManager 2>/dev/null || true
 """)
