@@ -61,14 +61,14 @@ if os.path.isdir("/usr/share/live/build/bootloaders"):
             if os.path.islink(sp): os.unlink(sp)
             mk_boot(sz[0], sz[1], sp)
 
-for fn in ["win13-widgets.py", "win13-menu.py", "win13-store.py"]:
+for fn in ["win13-widgets.py", "win13-menu.py", "win13-store.py", "win13-waydroid.py"]:
     shutil.copy(f"theme/{fn}", f"{CHROOT}/usr/local/bin/{fn}"); os.chmod(f"{CHROOT}/usr/local/bin/{fn}", 0o755)
 open(f"{CHROOT}/usr/local/bin/win13-menu-toggle", "w").write("#!/bin/bash\nif pgrep -f /usr/local/bin/win13-menu.py >/dev/null; then pkill -f /usr/local/bin/win13-menu.py; else python3 /usr/local/bin/win13-menu.py & fi\n")
 os.chmod(f"{CHROOT}/usr/local/bin/win13-menu-toggle", 0o755)
 
 desk_items = [
-    ("01-Edge.desktop", "Microsoft Edge", "firefox-esr", "firefox-esr https://www.bing.com"),
-    ("02-MustafaBrowser.desktop", "Mustafa Browser", "web-browser", "firefox-esr https://www.google.de"),
+    ("01-Firefox.desktop", "Firefox", "firefox-esr", "firefox-esr https://www.google.de"),
+    ("02-MustafaBrowser.desktop", "Waydroid Play Store", "phone", "firefox-esr https://www.google.de"),
     ("03-MustafaAI.desktop", "Mustafa AI", "applications-science", "firefox-esr https://gemini.google.com"),
     ("04-MustafaStore.desktop", "Mustafa Store", "system-software-install", "python3 /usr/local/bin/win13-store.py"),
     ("05-MustafaExplorer.desktop", "Mustafa Explorer", "system-file-manager", "thunar"),
@@ -85,7 +85,7 @@ tb_launchers = [
     (1, "win13-weather.desktop", "Wetter 14°C", "weather-few-clouds", "firefox-esr https://wttr.in/?lang=de"),
     (2, "win13-start.desktop", "Windows 13 Start", "/usr/share/win13/m-logo-64.png", "/usr/local/bin/win13-menu-toggle"),
     (3, "win13-search.desktop", "Suche...", "system-search", "python3 /usr/local/bin/win13-menu.py"),
-    (4, "01-Edge.desktop", "Microsoft Edge", "firefox-esr", "firefox-esr https://www.bing.com"),
+    (4, "01-Firefox.desktop", "Firefox", "firefox-esr", "firefox-esr https://www.google.de"),
     (5, "05-MustafaExplorer.desktop", "Explorer", "system-file-manager", "thunar"),
     (6, "07-MustafaCamera.desktop", "Kamera", "camera-photo", "cheese"),
     (7, "06-MustafaSettings.desktop", "Settings", "preferences-system", "xfce4-settings-manager"),
@@ -111,6 +111,7 @@ open(f"{CHROOT}/etc/skel/.config/gtk-3.0/gtk.css", "w").write("""
     background-color: transparent; background-image: none; border-color: transparent; box-shadow: none; border-radius: 10px; color: #f8fafc;
 }
 .xfce4-panel.background button:hover { background-color: rgba(232, 121, 249, 0.32); }
+.xfce4-panel.background * { border-color: transparent; outline: none; }
 """)
 
 pxml = """<?xml version="1.0" encoding="UTF-8"?>
@@ -133,7 +134,7 @@ pxml = """<?xml version="1.0" encoding="UTF-8"?>
     <property name="plugin-11" type="string" value="separator"><property name="expand" type="bool" value="true"/><property name="style" type="uint" value="0"/></property>
     <property name="plugin-2" type="string" value="launcher"><property name="items" type="array"><value type="string" value="win13-start.desktop"/></property><property name="show-label" type="bool" value="false"/></property>
     <property name="plugin-3" type="string" value="launcher"><property name="items" type="array"><value type="string" value="win13-search.desktop"/></property><property name="show-label" type="bool" value="true"/></property>
-    <property name="plugin-4" type="string" value="launcher"><property name="items" type="array"><value type="string" value="01-Edge.desktop"/></property></property>
+    <property name="plugin-4" type="string" value="launcher"><property name="items" type="array"><value type="string" value="01-Firefox.desktop"/></property></property>
     <property name="plugin-5" type="string" value="launcher"><property name="items" type="array"><value type="string" value="05-MustafaExplorer.desktop"/></property></property>
     <property name="plugin-6" type="string" value="launcher"><property name="items" type="array"><value type="string" value="07-MustafaCamera.desktop"/></property></property>
     <property name="plugin-7" type="string" value="launcher"><property name="items" type="array"><value type="string" value="06-MustafaSettings.desktop"/></property></property>
@@ -165,9 +166,11 @@ chmod +x "$DDIR"/*.desktop 2>/dev/null || true
 for f in "$DDIR"/*.desktop; do gio set "$f" metadata::trusted true 2>/dev/null || true; done
 if [ ! -f "$HOME/.config/.win13-wp-done" ]; then
   sleep 2
-  for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep last-image); do
-    xfconf-query -c xfce4-desktop -p "$p" -s /usr/share/win13/wallpaper.png || true
+  for m in $(xrandr --query 2>/dev/null | awk '/ connected/{print $1}') Virtual-1 eDP-1 HDMI-1 VGA-1 DP-1 LVDS-1; do
+    xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitor${m}/workspace0/last-image" -n -t string -s /usr/share/win13/wallpaper.png 2>/dev/null || true
+    xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitor${m}/workspace0/image-style" -n -t int -s 5 2>/dev/null || true
   done
+  xfdesktop --reload 2>/dev/null || true
   mkdir -p "$HOME/.config" && touch "$HOME/.config/.win13-wp-done"
 fi
 """
@@ -177,6 +180,9 @@ open(f"{CHROOT}/etc/skel/.config/autostart/win13-widgets.desktop", "w").write("[
 
 open(f"{CHROOT}/etc/lightdm/lightdm-gtk-greeter.conf", "w").write("[greeter]\nbackground=/usr/share/win13/wallpaper.png\ndefault-user-image=/usr/share/win13/m-logo-256.png\ntheme-name=Arc-Dark\nicon-theme-name=Papirus-Dark\n")
 open(f"{CHROOT}/etc/default/zramswap", "w").write("ALGO=lz4\nPERCENT=50\nPRIORITY=100\n")
+os.makedirs(f"{CHROOT}/etc/sudoers.d", exist_ok=True)
+open(f"{CHROOT}/etc/sudoers.d/win13-wd", "w").write("%sudo ALL=(ALL) NOPASSWD: /usr/bin/waydroid, /usr/bin/systemctl\nuser ALL=(ALL) NOPASSWD: /usr/bin/waydroid, /usr/bin/systemctl\n")
+os.chmod(f"{CHROOT}/etc/sudoers.d/win13-wd", 0o440)
 open(f"{CHROOT}/etc/sysctl.d/99-win13-speed.conf", "w").write("vm.swappiness=100\nvm.vfs_cache_pressure=50\nvm.page-cluster=0\n")
 
 open("config/hooks/live/010-win13.hook.chroot", "w").write("""#!/bin/bash
@@ -189,6 +195,14 @@ echo "windows13" > /etc/hostname
 sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Windows 13 Ultimate - Mustafa und Mariam"/' /etc/os-release || true
 rfkill unblock all || true
 systemctl enable NetworkManager 2>/dev/null || true
+mkdir -p /usr/share/backgrounds/xfce /etc/modules-load.d
+for xf in /usr/share/backgrounds/xfce/*; do [ -f "$xf" ] && cp /usr/share/win13/wallpaper.png "$xf" || true; done
+cp /usr/share/win13/wallpaper.png /usr/share/backgrounds/xfce/xfce-x.svg
+cp /usr/share/win13/wallpaper.png /usr/share/backgrounds/xfce/xfce-shapes.svg
+echo "deb http://deb.debian.org/debian trixie-backports main contrib non-free-firmware" > /etc/apt/sources.list.d/backports.list
+apt-get update && apt-get install -y -t trixie-backports waydroid || true
+echo "binder_linux" > /etc/modules-load.d/waydroid.conf || true
+waydroid init -s GAPPS -f || true
 """)
 os.chmod("config/hooks/live/010-win13.hook.chroot", 0o755)
 print("Windows 13 1:1 Setup OK!")

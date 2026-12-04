@@ -24,8 +24,8 @@ def url(u):
     return f"xdg-open '{u}'"
 
 START_TILES = [
-    ("Microsoft Edge", "firefox-esr", lambda: url("https://www.bing.com")),
-    ("Mustafa Browser", "web-browser", lambda: url("https://www.google.de")),
+    ("Firefox", "firefox-esr", lambda: "python3 /usr/local/bin/win13-waydroid.py"),
+    ("Waydroid Play Store", "phone", lambda: "python3 /usr/local/bin/win13-waydroid.py"),
     ("Mustafa AI", "applications-science", lambda: url("https://gemini.google.com")),
     ("Mustafa Store", "system-software-install", lambda: "python3 /usr/local/bin/win13-store.py"),
     ("Mustafa Explorer", "system-file-manager", lambda: "thunar"),
