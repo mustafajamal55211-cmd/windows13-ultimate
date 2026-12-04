@@ -1,0 +1,51 @@
+name: Build Windows 13 1to1 ISO
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - name: Speicherplatz freigeben
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup
+          docker image prune -af
+      - name: Windows 13 1-zu-1 ISO bauen
+        run: |
+          docker run --rm --privileged -v "$PWD:/work" -w /work debian:trixie bash -e -c '
+            export DEBIAN_FRONTEND=noninteractive
+            sed -i "s/Components: main/Components: main contrib non-free non-free-firmware/g" /etc/apt/sources.list.d/debian.sources
+            apt-get update && apt-get install -y live-build squashfs-tools xorriso isolinux syslinux-common dosfstools mtools python3-pil
+            rm -rf config auto .build binary chroot cache
+            lb config --distribution trixie --architectures amd64 --linux-flavours amd64 --binary-images iso-hybrid --archive-areas "main contrib non-free non-free-firmware" --bootappend-live "boot=live components locales=de_DE.UTF-8 keyboard-layouts=de console=ttyS0 console=tty0 quiet splash"
+            python3 theme/prepare_win13.py
+            mkdir -p config/package-lists
+            for pkg in live-boot live-config live-config-systemd systemd-sysv sudo locales console-setup keyboard-configuration xdg-user-dirs libglib2.0-bin lightdm lightdm-gtk-greeter xorg xserver-xorg-video-all libgl1-mesa-dri mesa-utils va-driver-all xfce4 xfce4-goodies arc-theme papirus-icon-theme fonts-noto-color-emoji fonts-dejavu-core fonts-liberation python3 python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 firefox-esr libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-l10n-de cheese vlc kolourpaint ristretto mousepad galculator network-manager network-manager-gnome wpasupplicant wireless-tools iw rfkill firmware-linux firmware-linux-free firmware-linux-nonfree firmware-misc-nonfree firmware-iwlwifi firmware-realtek firmware-atheros firmware-brcm80211 firmware-mediatek firmware-libertas firmware-amd-graphics firmware-sof-signed bluez bluez-firmware blueman pipewire-audio pavucontrol alsa-utils udisks2 gvfs gvfs-backends gvfs-fuse thunar-volman eject dosfstools exfatprogs ntfs-3g zram-tools calamares calamares-settings-debian; do
+              apt-cache show "$pkg" >/dev/null 2>&1 && echo "$pkg" >> config/package-lists/custom.list.chroot || echo "Skip: $pkg"
+            done
+            lb build
+          '
+      - name: In QEMU-VM testen & Screenshot erstellen
+        run: |
+          sudo apt-get update && sudo apt-get install -y qemu-system-x86 python3-pil
+          python3 theme/vm_test.py "$(ls -1 live-image-*.iso | head -n1)"
+      - name: Release hochladen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mv "$(ls -1 live-image-*.iso | head -n1)" "Windows-13.iso"
+          TAG="win13-${{ github.run_number }}"
+          EXTRA=""
+          [ -f vm-screenshot.png ] && EXTRA="$EXTRA vm-screenshot.png"
+          [ -f vm_boot.log ] && EXTRA="$EXTRA vm_boot.log"
+          if [ "$(stat -c%s "Windows-13.iso")" -gt 2000000000 ]; then
+            split -b 1800M -d "Windows-13.iso" "Windows-13.iso.part-"
+            gh release create "$TAG" Windows-13.iso.part-* $EXTRA --title "Windows 13 ($TAG)"
+          else
+            gh release create "$TAG" "Windows-13.iso" $EXTRA --title "Windows 13 ($TAG)"
+          fi
